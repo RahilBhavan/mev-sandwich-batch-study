@@ -1,5 +1,6 @@
 # MEV sandwich batch study: sandwich losses on Uniswap v3, replayed through per-block two-phase clearing
 
+[![tests](https://github.com/RahilBhavan/mev-sandwich-batch-study/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/RahilBhavan/mev-sandwich-batch-study/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ![Cumulative victim loss over 236 sandwiches, 5–11 Oct 2026: $12,387 in the status quo, $3,041 with the same orders under per-block two-phase clearing, and about $0 if attackers stop](results/figure.png)
@@ -62,9 +63,9 @@ uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python -m pytest -q
 ```
 
-`pytest.ini` points pytest at `tests/` and the repo root, so plain `.venv/bin/pytest` works from the root as well. The suite has 40 tests: 21 hand-written ones and 19 property-based ones (`tests/test_v3_properties.py`, `tests/test_mechanism_properties.py`). The hand-written tests cover the v3 math, calldata decoding, the detector, the mechanism's rules and that the multi-pool block filter never changes detection. The property tests run Hypothesis over the whole tick range, random `mul_div` inputs, random swap steps and random pools with random order sets, and check the mechanism's no-profit (Theorem 3.1), limit and token-conservation rules.
+`pytest.ini` points pytest at `tests/` and the repo root, so plain `.venv/bin/pytest` works from the root as well. The suite has 41 tests, and CI fails if this count differs from what pytest collects (`scripts/check_readme_test_count.py`): 21 hand-written ones and 20 property-based ones (`tests/test_v3_properties.py`, `tests/test_mechanism_properties.py`). The hand-written tests cover the v3 math, calldata decoding, the detector, the mechanism's rules and that the multi-pool block filter never changes detection. The property tests run Hypothesis over the whole tick range, random `mul_div` inputs, random swap steps and random pools with random order sets, and check the mechanism's no-profit (Theorem 3.1), limit and token-conservation rules.
 
-CI runs `python -m pytest -q --hypothesis-profile=ci --hypothesis-seed=0` (500 examples per property, fixed seed, defined in `tests/conftest.py`). Plain `pytest` uses the `dev` profile (200 random examples). Observed on 2026-10-29 with the pinned requirements on Python 3.13: `36 passed, 4 xfailed in 7.57s` with the CI flags. Four tests are marked `xfail(strict=True)` because Hypothesis found counterexamples in `mev/mechanism.py` (three distinct causes); the reasons are in the test files and the pull request that added them. Fixing a defect turns its test into a strict-xfail failure until the marker is removed.
+CI runs `python -m pytest -q --hypothesis-profile=ci --hypothesis-seed=0` (500 examples per property, fixed seed, defined in `tests/conftest.py`). Plain `pytest` uses the `dev` profile (200 random examples). Observed on 2026-12-22 with the pinned requirements on Python 3.13: `37 passed, 4 xfailed in 8.97s` with the CI flags. Four tests are marked `xfail(strict=True)` because Hypothesis found counterexamples in `mev/mechanism.py` (three distinct causes); the reasons are in the test files and the pull request that added them. Fixing a defect turns its test into a strict-xfail failure until the marker is removed.
 
 Reproduce every result:
 
