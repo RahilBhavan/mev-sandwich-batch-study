@@ -2,7 +2,8 @@
 
 usage: python scripts/check_readme_test_count.py [README]
 
-CI runs this so the prose ("The suite has N tests", "`N passed, M xfailed in ...`") cannot drift from the suite.
+CI runs this so the prose ("The suite has N tests", "`N passed, M xfailed in ...`") cannot drift from the suite. It checks
+totals only, not the split by kind or outcome.
 """
 import re
 import subprocess
