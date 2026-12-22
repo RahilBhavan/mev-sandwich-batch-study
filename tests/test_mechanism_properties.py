@@ -16,9 +16,12 @@ class RecordingPool(v3.Pool):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.calls = []
+        self.drained_swap = False
 
     def swap(self, z4o, amount_specified, limit=None):
         before = self.sqrt_price
+        # The known crash: an unlimited order arrives with the price already at that direction's bound.
+        self.drained_swap = limit is None and before == (v3.MIN_SQRT_RATIO + 1 if z4o else v3.MAX_SQRT_RATIO - 1)
         a0, a1 = super().swap(z4o, amount_specified, limit)
         self.calls.append(dict(order=SpyOrder.last, z4o=z4o, limit_arg=limit, before=before, after=self.sqrt_price,
                                a0=a0, a1=a1))
@@ -105,7 +108,7 @@ def run(spec, orders, fee_phase1=False):
     try:
         return pool, r0, mechanism.clear(pool, orders, fee_phase1=fee_phase1)
     except AssertionError:
-        if pool.sqrt_price not in (v3.MIN_SQRT_RATIO + 1, v3.MAX_SQRT_RATIO - 1):
+        if not pool.drained_swap:
             raise
         event("skipped: pool drained to its price bound, then another unlimited order in the same direction")
         assume(False)
@@ -114,6 +117,20 @@ def run(spec, orders, fee_phase1=False):
 def value_at_r0(order, r, r0):
     """What the order got minus what it paid, in token1, with token0 valued at r0."""
     return r["got"] - r["paid"] * r0 if order["z4o"] else r["got"] * r0 - r["paid"]
+
+
+def test_only_the_known_crash_is_skipped(monkeypatch):
+    """An unrelated assertion raised after a swap reached the price bound must still fail the run."""
+    spec = (v3.sqrt_at_tick(0), 0, 0, 10, [(-10, 10, 10**6)])
+
+    def broken_clear(pool, orders, fee_phase1=False):
+        pool.swap(True, 10**9)
+        assert pool.sqrt_price == v3.MIN_SQRT_RATIO + 1
+        raise AssertionError("unrelated")
+
+    monkeypatch.setattr(mechanism, "clear", broken_clear)
+    with pytest.raises(AssertionError, match="unrelated"):
+        run(spec, [])
 
 
 # -- properties ------------------------------------------------------------------------------------
